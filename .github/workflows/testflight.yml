@@ -1,15 +1,12 @@
 name: GewichTig TestFlight
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths: ['iOS/Domain.swift']
 permissions:
   contents: read
 concurrency: gewichtig-testflight
 jobs:
   upload:
-    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || github.event.before == '449ce1aa78d0b1d0aec0753ce2887be1a4fd17d6')
+    if: github.ref == 'refs/heads/main'
     runs-on: macos-15-intel
     timeout-minutes: 30
     steps:
@@ -75,11 +72,7 @@ jobs:
             build=get('builds',{'filter[app]'=>app['id'],'filter[version]'=>ARGV[1]}).first
             state=build ? build['attributes']['processingState'] : 'WAITING'
             puts "Apple processing: #{state}"
-            if state=='VALID'
-              detail=get("builds/#{build['id']}/buildBetaDetail",{'fields[buildBetaDetails]'=>'internalBuildState'})
-              puts "Test status: #{detail['attributes']['internalBuildState']}"
-              exit
-            end
+            exit if state=='VALID'
             abort('::error::Apple processing failed') if ['FAILED','INVALID'].include?(state)
             sleep 20
           end
