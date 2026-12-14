@@ -1,0 +1,52 @@
+name: GewichTig TestFlight
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency: gewichtig-testflight
+jobs:
+  upload:
+    if: github.ref == 'refs/heads/main'
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Tests
+        working-directory: iOS
+        run: bash Tests/run.sh
+      - name: Upload to App Store Connect
+        working-directory: iOS
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          set -euo pipefail
+          for name in ASC_KEY_ID ASC_ISSUER_ID ASC_PRIVATE_KEY APPLE_TEAM_ID; do
+            if [[ -z "${!name:-}" ]]; then echo "::error::Missing $name in GewichTig settings"; exit 1; fi
+          done
+          [[ "$APPLE_TEAM_ID" =~ ^[A-Z0-9]{10}$ ]] || exit 1
+          umask 077
+          KEY="$RUNNER_TEMP/AuthKey.p8"
+          trap 'rm -f "$KEY"' EXIT
+          printf '%s\n' "$ASC_PRIVATE_KEY" > "$KEY"
+          unset ASC_PRIVATE_KEY
+          if ! grep -q 'BEGIN PRIVATE KEY' "$KEY"; then
+            base64 -D < "$KEY" > "$KEY.decoded"
+            mv "$KEY.decoded" "$KEY"
+          fi
+          args=(-allowProvisioningUpdates -authenticationKeyPath "$KEY" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID")
+          archive="$RUNNER_TEMP/GewichTig.xcarchive"
+          build="$GITHUB_RUN_NUMBER.$GITHUB_RUN_ATTEMPT"
+          xcodebuild -project GewichTig.xcodeproj -scheme GewichTig -configuration Release -destination 'generic/platform=iOS' -archivePath "$archive" DEVELOPMENT_TEAM="$APPLE_TEAM_ID" CODE_SIGN_STYLE=Automatic CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" CURRENT_PROJECT_VERSION="$build" archive
+          plist="$RUNNER_TEMP/Export.plist"
+          plutil -create xml1 "$plist"
+          plutil -insert method -string app-store-connect "$plist"
+          plutil -insert destination -string upload "$plist"
+          plutil -insert teamID -string "$APPLE_TEAM_ID" "$plist"
+          plutil -insert signingStyle -string automatic "$plist"
+          plutil -insert manageAppVersionAndBuildNumber -bool NO "$plist"
+          xcodebuild -exportArchive -archivePath "$archive" -exportOptionsPlist "$plist" -exportPath "$RUNNER_TEMP/export" "${args[@]}"
