@@ -6,11 +6,10 @@ on:
 permissions: {}
 jobs:
   status:
-    if: github.event.before == '4df076c9d98f07b6560180f107ee8988ccf19495' && github.run_attempt == 1
     runs-on: ubuntu-latest
     timeout-minutes: 3
     steps:
-      - name: Assign build 1.1 to verified internal tester
+      - name: Read distribution status only
         env:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
@@ -34,7 +33,7 @@ jobs:
           def enc(s)
             Base64.urlsafe_encode64(s).delete('=')
           end
-          def get(path, filters={}, payload_data=nil)
+          def get(path, filters)
             now = Time.now.to_i
             header = {alg:'ES256',kid:ENV.fetch('ASC_KEY_ID'),typ:'JWT'}
             payload = {iss:ENV.fetch('ASC_ISSUER_ID'),iat:now-5,exp:now+600,aud:'appstoreconnect-v1'}
@@ -44,23 +43,10 @@ jobs:
             raw = OpenSSL::ASN1.decode(der).value.map{|n| n.value.to_s(2).rjust(32,"\0")}.join
             uri = URI("https://api.appstoreconnect.apple.com/v1/"+path)
             uri.query=URI.encode_www_form(filters)
-            req=payload_data ? Net::HTTP::Post.new(uri) : Net::HTTP::Get.new(uri)
-            if payload_data
-              req['Content-Type']='application/json'
-              req.body=JSON.generate(data:payload_data)
-            end
+            req=Net::HTTP::Get.new(uri)
             req['Authorization']='Bearer '+data+'.'+enc(raw)
             res=Net::HTTP.start(uri.host,443,use_ssl:true,open_timeout:15,read_timeout:30){|h|h.request(req)}
-            if res.code.to_i>=300
-              info=JSON.parse(res.body).fetch('errors',[]).map{|e| e['code']}.join(',')
-              puts "Result: HTTP #{res.code} #{info}"
-              abort("Read failed") unless payload_data
-              return false
-            end
-            if payload_data
-              puts "Result: HTTP #{res.code}"
-              return true
-            end
+            abort("::error::Apple API HTTP "+res.code+" for "+path) unless res.code=='200'
             JSON.parse(res.body).fetch('data')
           end
           STDOUT.sync=true
@@ -74,34 +60,11 @@ jobs:
           puts "Automatic: #{group&.dig('attributes','hasAccessToAllBuilds').inspect}"
           detail=get("builds/#{b['id']}/buildBetaDetail",{'fields[buildBetaDetails]'=>'internalBuildState'})
           puts "Internal: #{detail['attributes']['internalBuildState']}"
-          abort('Wrong group') unless group && group.dig('attributes','isInternalGroup')
-          def tester(group)
-            ts=get("betaGroups/#{group['id']}/betaTesters",{'fields[betaTesters]'=>'state,email'})
-            abort('Tester mismatch') unless ts.size==1 && OpenSSL::Digest::SHA256.hexdigest(ts.first.dig('attributes','email').to_s.downcase)=='e6fad83f1e520023a35e885470e492b3d3f78a1aea1a11077de046ecf9defdc2'
-            ts.first
-          end
-          def assigned(group,b)
-            get("betaGroups/#{group['id']}/builds",{'fields[builds]'=>'version'}).any?{|x| x['id']==b['id']}
-          end
-          t=tester(group)
-          puts "Verified: single recipient"
-          unless assigned(group,b)
-            puts 'Action: assign'
-            get("betaGroups/#{group['id']}/relationships/builds",{},[{type:'builds',id:b['id']}])
-            sleep 5
-          end
-          linked=assigned(group,b)
-          puts "Assigned: #{linked}"
-          state=tester(group).dig('attributes','state')
-          puts "Tester status: #{state}"
-          if linked && state=='NOT_INVITED'
-            sleep 12
-            if tester(group).dig('attributes','state')=='NOT_INVITED'
-              puts 'Action: invite'
-              get('betaTesterInvitations',{}, {type:'betaTesterInvitations',relationships:{app:{data:{type:'apps',id:app['id']}},betaTester:{data:{type:'betaTesters',id:t['id']}}}})
-              sleep 5
-            end
-            puts "Tester status: #{tester(group).dig('attributes','state')}"
+          if group
+            builds=get("betaGroups/#{group['id']}/builds",{'fields[builds]'=>'version'})
+            puts "Assigned: #{builds.any?{|x| x['id']==b['id']}}"
+            testers=get("betaGroups/#{group['id']}/betaTesters",{'fields[betaTesters]'=>'state'})
+            puts "Tester status: #{testers.map{|x| x.dig('attributes','state')}.uniq.join(',')}"
           end
           RUBY
           ruby "$RUNNER_TEMP/check.rb" "$KEY"
