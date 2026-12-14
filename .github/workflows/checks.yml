@@ -1,0 +1,29 @@
+name: GewichTig checks
+on:
+  push:
+    branches: [ios/gewichtig, main]
+    paths: ['iOS/**', '.github/workflows/checks.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - working-directory: iOS
+        run: |
+          swiftc -parse *.swift
+          bash Tests/run.sh
+      - name: TestFlight configuration status
+        env:
+          READY: ${{ secrets.ASC_KEY_ID != '' && secrets.ASC_ISSUER_ID != '' && secrets.ASC_PRIVATE_KEY != '' && secrets.APPLE_TEAM_ID != '' }}
+        run: |
+          if [ "$READY" != true ]; then
+            echo "::notice::TestFlight settings incomplete. See iOS/README.md."
+          else
+            echo "TestFlight settings present."
+          fi
