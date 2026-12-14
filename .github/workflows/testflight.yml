@@ -1,15 +1,12 @@
 name: GewichTig TestFlight
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths: ['.github/workflows/testflight.yml']
 permissions:
   contents: read
 concurrency: gewichtig-testflight
 jobs:
   upload:
-    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || github.event.before == '1a48748d3c3f6eb1652ef5bfc4b067de2b22c8ae')
+    if: github.ref == 'refs/heads/main'
     runs-on: macos-15-intel
     timeout-minutes: 30
     steps:
