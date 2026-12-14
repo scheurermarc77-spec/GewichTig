@@ -1,12 +1,15 @@
 name: GewichTig TestFlight
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/testflight.yml']
 permissions:
   contents: read
 concurrency: gewichtig-testflight
 jobs:
   upload:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || github.event.before == '1a48748d3c3f6eb1652ef5bfc4b067de2b22c8ae')
     runs-on: macos-15-intel
     timeout-minutes: 30
     steps:
@@ -92,12 +95,12 @@ jobs:
             test -n "$(plutil -extract "$key" raw "$app/Info.plist")"
           done
           # Retain HealthKit when the unsigned archive is re-signed for TestFlight.
-          if ! codesign -d --entitlements - "$app" 2>/dev/null | grep -q com.apple.developer.healthkit; then
+          if ! codesign -d --xml --entitlements - "$app" 2>/dev/null | grep -q com.apple.developer.healthkit; then
             echo "Archive lacks HealthKit before signing"
           fi
           codesign --force --sign - --entitlements GewichTig.entitlements "$app"
           codesign --verify --strict "$app"
-          codesign -d --entitlements - "$app" > "$RUNNER_TEMP/rights.plist"
+          codesign -d --xml --entitlements - "$app" > "$RUNNER_TEMP/rights.plist"
           test "$(/usr/libexec/PlistBuddy -c 'Print :com.apple.developer.healthkit' "$RUNNER_TEMP/rights.plist")" = true
           echo "HealthKit verified in archive"
           plist="$RUNNER_TEMP/Export.plist"
