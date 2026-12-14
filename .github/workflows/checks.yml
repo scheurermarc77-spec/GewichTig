@@ -20,10 +20,17 @@ jobs:
           bash Tests/run.sh
       - name: TestFlight configuration status
         env:
-          READY: ${{ secrets.ASC_KEY_ID != '' && secrets.ASC_ISSUER_ID != '' && secrets.ASC_PRIVATE_KEY != '' && secrets.APPLE_TEAM_ID != '' }}
+          HAS_ASC_KEY_ID: ${{ secrets.ASC_KEY_ID != '' }}
+          HAS_ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID != '' }}
+          HAS_ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY != '' }}
+          HAS_APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID != '' }}
         run: |
-          if [ "$READY" != true ]; then
-            echo "::notice::TestFlight settings incomplete. See iOS/README.md."
-          else
-            echo "TestFlight settings present."
-          fi
+          missing=0
+          for name in ASC_KEY_ID ASC_ISSUER_ID ASC_PRIVATE_KEY APPLE_TEAM_ID; do
+            field="HAS_$name"
+            if [[ "${!field}" != true ]]; then
+              echo "::notice::Missing $name in GewichTig"
+              missing=1
+            fi
+          done
+          if [[ "$missing" == 0 ]]; then echo "TestFlight settings present."; fi
