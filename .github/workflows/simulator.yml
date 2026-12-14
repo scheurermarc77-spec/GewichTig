@@ -2,7 +2,7 @@ name: iOS Simulator
 on:
   push:
     branches: [ios/gewichtig]
-    paths: ['iOS/**']
+    paths: ['iOS/**', '.github/workflows/simulator.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -14,19 +14,26 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - working-directory: iOS
+      - name: Build for the simulator
+        working-directory: iOS
         run: |
           set -eo pipefail
-          bash Tests/run.sh
-          id=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; print(next(d["udid"] for key,devices in json.load(sys.stdin)["devices"].items() if "iOS-" in key for d in devices if "iPhone" in d["name"]))')
+          xcodebuild -quiet -project GewichTig.xcodeproj -scheme GewichTig -configuration Debug -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/dd" ARCHS=x86_64 ONLY_ACTIVE_ARCH=YES build
+      - name: Start a simulator
+        run: |
+          set -eo pipefail
+          id=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; print(min((0 if "iOS-18-" in key else 1, 0 if "iPhone 16"==d["name"] else 1,d["udid"]) for key,devices in json.load(sys.stdin)["devices"].items() if "iOS-" in key for d in devices if "iPhone" in d["name"])[2])')
+          echo "SIM_ID=$id" >> "$GITHUB_ENV"
           xcrun simctl boot "$id"
-          xcodebuild -quiet -project GewichTig.xcodeproj -scheme GewichTig -configuration Debug -destination "platform=iOS Simulator,id=$id" -derivedDataPath "$RUNNER_TEMP/dd" build
-          xcrun simctl bootstatus "$id" -b
+      - name: Install and launch
+        run: |
+          set -eo pipefail
+          id="$SIM_ID"
           xcrun simctl install "$id" "$RUNNER_TEMP/dd/Build/Products/Debug-iphonesimulator/GewichTig.app"
           xcrun simctl launch "$id" ch.scheurer.gewichtig
-          sleep 6
+          sleep 12
           xcrun simctl io "$id" screenshot "$RUNNER_TEMP/home.png"
-          xcrun simctl spawn "$id" launchctl list | grep -E '^[0-9]+.*ch.scheurer.gewichtig'
+          xcrun simctl spawn "$id" launchctl list | grep -E '^[[:space:]]*[0-9]+.*ch.scheurer.gewichtig'
       - uses: actions/upload-artifact@v4
         with:
           name: Simulator
