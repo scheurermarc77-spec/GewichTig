@@ -335,9 +335,10 @@ struct Editor: View {
       Section {
         HStack {
           Button("−") { step(-1) }.buttonStyle(.bordered)
-          TextField("Gewicht", text: Binding(get: { input }, set: { input = decimalInput($0) })).keyboardType(.decimalPad).multilineTextAlignment(
-            .center
-          ).font(.title)
+          TextField("Gewicht", text: Binding(get: { input }, set: { input = decimalInput($0) }))
+            .keyboardType(.decimalPad).multilineTextAlignment(
+              .center
+            ).font(.title)
           Text("kg")
           Button("+") { step(1) }.buttonStyle(.bordered)
         }
@@ -393,7 +394,9 @@ struct ProfileView: View {
     Form {
       Section("Grösse am Messtag") {
         HStack {
-          TextField("Körpergrösse", text: Binding(get: { height }, set: { height = decimalInput($0) })).keyboardType(.decimalPad)
+          TextField(
+            "Körpergrösse", text: Binding(get: { height }, set: { height = decimalInput($0) })
+          ).keyboardType(.decimalPad)
           Text("cm")
         }
         if s.diary.health, let h = s.healthHeight {
@@ -426,7 +429,10 @@ struct ProfileView: View {
           error = "Prüfe die Grösse (50–275 cm), die Altersgruppe und die Referenzkurve."
           return
         }
-        if s.change({ $0.profile = p }) { dismiss() }
+        if s.change({ $0.profile = p }) {
+          dismiss()
+          Task { await s.sync() }
+        }
       }
       if s.diary.profile != nil {
         Button("Profil entfernen", role: .destructive) {
@@ -449,6 +455,7 @@ struct Settings: View {
   @Environment(\.dismiss) var dismiss
   @State var time = Date()
   @State var importing = false
+  @State private var historyPrompt = false
   @State var backup: Backup?
   @State var document: ExportFile?
   @State var kind = UTType.json
@@ -467,27 +474,60 @@ struct Settings: View {
         ).font(.footnote)
       }
       Section("Apple Health") {
+        if s.busy { ProgressView("Abgleich läuft") }
+        if s.diary.health || s.status != "Noch kein Abgleich" { Text(s.status).font(.footnote) }
         if s.diary.health {
-          Text(s.status)
-          if s.busy { ProgressView() }
           if !s.diary.pending.isEmpty {
-            Text("Noch nicht übertragen: " + String(s.diary.pending.count))
+            Text("Offene Gewichtseinträge: " + String(s.diary.pending.count))
           }
-          Button("Jetzt abgleichen") { Task { await s.sync() } }.disabled(s.busy)
+          if s.diary.history?.enabled == true {
+            Label("Verlauf und BMI aktiviert", systemImage: "checkmark.circle")
+            Button("Verlauf und BMI deaktivieren") {
+              s.change {
+                $0.history?.enabled = false
+                $0.history?.allowProfileHeight = false
+              }
+            }
+          }
+          Button("Jetzt abgleichen") { Task { await s.sync() } }
           Button("Verbindung trennen") {
             s.change {
               $0.health = false
               $0.pending = [:]
+              $0.history?.enabled = false
+              $0.history?.allowProfileHeight = false
             }
             s.healthHeight = nil
-          }.disabled(s.busy)
+            s.status = "Noch kein Abgleich"
+          }
         } else {
-          Button("Health verbinden") { Task { await s.sync(connect: true) } }.disabled(s.busy)
+          Button("Health verbinden") { Task { await s.sync(connect: true) } }
+        }
+        if s.diary.history?.enabled != true {
+          Button("Verlauf und BMI übertragen") { historyPrompt = true }
+            .confirmationDialog(
+              "Gewichte und BMI mit Health teilen?", isPresented: $historyPrompt,
+              titleVisibility: .visible
+            ) {
+              if let p = s.diary.profile, p.birth == nil {
+                Button("Bei fehlender Grösse " + number(p.cm) + " cm verwenden") {
+                  Task { await s.sync(historyMode: true) }
+                }
+              }
+              Button("Frühere BMI nur mit Grösse vom Messtag") {
+                Task { await s.sync(historyMode: false) }
+              }
+              Button("Abbrechen", role: .cancel) {}
+            } message: {
+              Text(
+                "Auch frühere und importierte Gewichte werden übertragen. Künftige Messungen werden automatisch abgeglichen. Verwende die Profilgrösse nur, wenn sie auch früher zutraf. Erlaube in Health Lesen und Schreiben, damit vorhandene Werte erkannt werden."
+              )
+            }
         }
         Text(
-          "Liest beim Öffnen die letzte Messung je Tag, auch von verbundenen Waagen. Eigene Einträge haben Vorrang. Die Grösse übernimmst du im BMI-Profil. Nur neue oder bearbeitete Eingaben werden mit Freigabe an Health gesendet. Trennen löscht keine Daten."
+          "Health verbinden liest Gewicht und Grösse und schreibt neue oder bearbeitete Gewichte. Mit Verlauf und BMI werden auch ältere Einträge ergänzt. Für heute gilt die Profilgrösse, sonst die in Health gemessene Grösse. Ohne passende Grösse entfällt der BMI. Trennen löscht keine Daten."
         ).font(.footnote)
-      }
+      }.disabled(s.busy)
       Section("Tägliche Erinnerung") {
         DatePicker("Uhrzeit", selection: $time, displayedComponents: .hourAndMinute)
         Button(s.diary.reminder == nil ? "Erinnerung aktivieren" : "Uhrzeit speichern") {
@@ -546,12 +586,13 @@ struct Settings: View {
             if d.profile == nil { d.profile = b.profile }
           }) {
             notice = "Sicherung eingelesen."
+            Task { await s.sync() }
           }
         }
         Button("Abbrechen", role: .cancel) {}
       } message: { b in
         Text(
-          "\(b.weights.count) Messungen in der Datei. Bestehende Tage und ein vorhandenes Profil bleiben erhalten."
+          "\(b.weights.count) Messungen in der Datei. Bestehende Tage und ein vorhandenes Profil bleiben erhalten. Bei aktivierter Verlaufsübertragung werden neue Daten auch mit Health geteilt."
         )
       }
       .alert(

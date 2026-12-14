@@ -49,3 +49,42 @@ precondition(decimalInput("72,") == "72.")
 precondition(decimal("72.5") == decimal("72,5") && decimal("72.5") == 72.5)
 precondition(decimalInput("175,5") == "175.5")
 print("Decimal point tests passed")
+
+let legacy = try JSONDecoder().decode(
+  Diary.self,
+  from: Data(
+    #"{"weights":{"2024-01-02":72.5},"health":true,"locked":false,"pending":{},"imported":{},"hidden":{}}"#
+      .utf8))
+var historyDiary = legacy
+let earlier = "2024-01-02"
+func plan(
+  _ weights: [String: Double] = [:], _ indices: [String: Double] = [:],
+  _ heights: [String: Double] = [:]
+) -> HealthPlan {
+  HealthPlan(historyDiary, today: day, knownWeights: weights, knownBMI: indices, sizes: heights)
+}
+precondition(plan().weights.isEmpty && plan().indices.isEmpty)
+historyDiary.profile = Profile(cm: 175)
+historyDiary.history = HealthHistory(enabled: true)
+precondition(plan().weights[earlier] == 72.5 && plan().indices.isEmpty && plan().missing == 1)
+historyDiary.history?.allowProfileHeight = true
+precondition(plan().indices[earlier] == 23.67)
+precondition(plan([:], [:], [earlier: 170]).indices[earlier] == 25.09)
+precondition(
+  plan([earlier: 72.5], [earlier: 22]).weights.isEmpty
+    && plan([earlier: 72.5], [earlier: 22]).indices.isEmpty)
+precondition(plan([earlier: 80]).conflicts == 1 && plan([earlier: 80]).indices.isEmpty)
+historyDiary.history?.weights[earlier] = 72.5
+historyDiary.history?.indices[earlier] = 25.09
+historyDiary.history?.heights[earlier] = 170
+precondition(plan().weights.isEmpty && plan().indices.isEmpty)
+historyDiary.record(earlier, 72.3)
+precondition(plan().weights[earlier] == 72.3 && plan().indices[earlier] == 25.02)
+historyDiary.remove(earlier)
+precondition(plan().weights.isEmpty && plan().indices.isEmpty)
+historyDiary.weights[earlier] = 60
+historyDiary.imported[earlier] = "external"
+historyDiary.profile = Profile(cm: 165, birth: "2010-01-01", sex: "1")
+precondition(plan().weights.isEmpty && plan().indices.isEmpty)
+precondition(plan([:], [:], [earlier: 150]).indices[earlier] == 26.67)
+print("Health history, consent, height selection and update tests passed")

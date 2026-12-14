@@ -175,8 +175,8 @@
 "INFOPLIST_KEY_UILaunchScreen_Generation" = "YES";
 "INFOPLIST_KEY_UIApplicationSceneManifest_Generation" = "YES";
 "INFOPLIST_KEY_UISupportedInterfaceOrientations" = "UIInterfaceOrientationPortrait";
-"INFOPLIST_KEY_NSHealthShareUsageDescription" = "Mit deiner Erlaubnis liest GewichTig Gewicht und Körpergrösse für deine Statistik und deinen BMI.";
-"INFOPLIST_KEY_NSHealthUpdateUsageDescription" = "GewichTig kann deine gespeicherten Gewichtsmessungen in Apple Health eintragen.";
+"INFOPLIST_KEY_NSHealthShareUsageDescription" = "GewichTig liest Gewicht, Körpergrösse und BMI für den Verlauf und den Abgleich bestehender Messungen.";
+"INFOPLIST_KEY_NSHealthUpdateUsageDescription" = "GewichTig speichert mit deiner Erlaubnis Gewicht und BMI in Health, auf Wunsch auch für frühere Tage.";
 "INFOPLIST_KEY_NSFaceIDUsageDescription" = "Entsperre deine persönlichen Messungen mit Face ID.";
 "SUPPORTS_MACCATALYST" = "NO";
 "SWIFT_OPTIMIZATION_LEVEL" = "-Onone";
@@ -200,8 +200,8 @@
 "INFOPLIST_KEY_UILaunchScreen_Generation" = "YES";
 "INFOPLIST_KEY_UIApplicationSceneManifest_Generation" = "YES";
 "INFOPLIST_KEY_UISupportedInterfaceOrientations" = "UIInterfaceOrientationPortrait";
-"INFOPLIST_KEY_NSHealthShareUsageDescription" = "Mit deiner Erlaubnis liest GewichTig Gewicht und Körpergrösse für deine Statistik und deinen BMI.";
-"INFOPLIST_KEY_NSHealthUpdateUsageDescription" = "GewichTig kann deine gespeicherten Gewichtsmessungen in Apple Health eintragen.";
+"INFOPLIST_KEY_NSHealthShareUsageDescription" = "GewichTig liest Gewicht, Körpergrösse und BMI für den Verlauf und den Abgleich bestehender Messungen.";
+"INFOPLIST_KEY_NSHealthUpdateUsageDescription" = "GewichTig speichert mit deiner Erlaubnis Gewicht und BMI in Health, auf Wunsch auch für frühere Tage.";
 "INFOPLIST_KEY_NSFaceIDUsageDescription" = "Entsperre deine persönlichen Messungen mit Face ID.";
 "SUPPORTS_MACCATALYST" = "NO";
 "SWIFT_OPTIMIZATION_LEVEL" = "-O";

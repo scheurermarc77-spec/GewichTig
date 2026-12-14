@@ -10,10 +10,16 @@ final class HealthBridge {
   let store = HKHealthStore()
   let mass = HKQuantityType.quantityType(forIdentifier: .bodyMass)!
   let height = HKQuantityType.quantityType(forIdentifier: .height)!
+  let index = HKQuantityType.quantityType(forIdentifier: .bodyMassIndex)!
+  var bmiWritable: Bool { store.authorizationStatus(for: index) == .sharingAuthorized }
   var writable: Bool { store.authorizationStatus(for: mass) == .sharingAuthorized }
-  func request() async throws {
+  func request(extended: Bool) async throws {
     guard HKHealthStore.isHealthDataAvailable() else { throw CocoaError(.featureUnsupported) }
-    try await store.requestAuthorization(toShare: [mass], read: [mass, height])
+    if extended {
+      try await store.requestAuthorization(toShare: [mass, index], read: [mass, height, index])
+    } else {
+      try await store.requestAuthorization(toShare: [mass], read: [mass, height])
+    }
   }
   func samples(_ type: HKQuantityType, limit: Int) async throws -> [HKQuantitySample] {
     try await withCheckedThrowingContinuation { continuation in
@@ -47,16 +53,31 @@ final class HealthBridge {
     }
     return (rows, size)
   }
-  func save(_ d: String, kg: Double, version: Int) async throws {
-    guard let date = Day.date(d) else { return }
-    let stamp = d == Day.key(Date()) ? Date() : date
-    let value = HKQuantity(unit: .gramUnit(with: .kilo), doubleValue: kg)
-    let sample = HKQuantitySample(
-      type: mass, quantity: value, start: stamp, end: stamp,
-      metadata: [
-        HKMetadataKeySyncIdentifier: "GewichTig-" + d, HKMetadataKeySyncVersion: version,
-        HKMetadataKeyWasUserEntered: true, "GewichTigDay": d,
-      ])
-    try await store.save(sample)
+  func daily(_ type: HKQuantityType, unit: HKUnit) async throws -> [String: Double] {
+    let list = try await samples(type, limit: HKObjectQueryNoLimit)
+    var result = [String: Double]()
+    for row in list {
+      let day = row.metadata?["GewichTigDay"] as? String ?? Day.key(row.startDate)
+      if result[day] == nil { result[day] = row.quantity.doubleValue(for: unit) }
+    }
+    return result
+  }
+  func save(_ rows: [String: Double], isBMI: Bool) async throws {
+    let now = Date()
+    let version = Int(now.timeIntervalSince1970 * 1000)
+    let samples = rows.compactMap { day, value -> HKQuantitySample? in
+      guard let date = Day.date(day) else { return nil }
+      let stamp = day == Day.key(now) ? now : date
+      let unit: HKUnit = isBMI ? .count() : .gramUnit(with: .kilo)
+      return HKQuantitySample(
+        type: isBMI ? index : mass, quantity: HKQuantity(unit: unit, doubleValue: value),
+        start: stamp, end: stamp,
+        metadata: [
+          HKMetadataKeySyncIdentifier: (isBMI ? "GewichTig-BMI-" : "GewichTig-") + day,
+          HKMetadataKeySyncVersion: version, HKMetadataKeyWasUserEntered: !isBMI,
+          "GewichTigDay": day,
+        ])
+    }
+    if !samples.isEmpty { try await store.save(samples) }
   }
 }

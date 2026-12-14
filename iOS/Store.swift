@@ -63,57 +63,119 @@ import UserNotifications
       unlocked = true
     } catch { message = "Entsperren mit Face ID oder Gerätecode nicht möglich." }
   }
-  func sync(connect: Bool = false) async {
-    guard unlocked, !busy, diary.health || connect else { return }
-    busy = true
-    defer { busy = false }
-    do {
-      if connect {
-        try await health.request()
-        guard change({ $0.health = true }) else { return }
-      }
-      repeat {
-        guard diary.health, unlocked, health.writable else { break }
-        let batch = diary.pending
-        for (day, version) in batch {
-          guard diary.health, unlocked else { return }
-          guard diary.pending[day] == version, let kg = diary.weights[day] else { continue }
-          try await health.save(day, kg: kg, version: version)
-          guard change({ if $0.pending[day] == version { $0.pending[day] = nil } }) else { return }
-        }
-        let (rows, size) = try await health.read()
-        guard diary.health, unlocked else { return }
-        apply(rows, size)
-      } while !diary.pending.isEmpty
-      if diary.health && unlocked && !health.writable {
-        let (rows, size) = try await health.read()
-        guard diary.health, unlocked else { return }
-        apply(rows, size)
-        status = "Schreiben nicht erlaubt. Prüfe die Health-Freigaben."
-      }
-    } catch { status = "Abgleich nicht abgeschlossen. Prüfe Health und die Freigaben." }
-  }
-  private func apply(_ rows: [HealthRow], _ size: Double?) {
-    if let size, (50...275).contains(size) {
-      healthHeight = (size * 10).rounded() / 10
-    } else {
-      healthHeight = nil
+  private var refreshRequested = false
+  func sync(connect: Bool = false, historyMode: Bool? = nil) async {
+    guard unlocked, diary.health || connect || historyMode != nil else { return }
+    if busy {
+      refreshRequested = true
+      return
     }
-    guard
-      change({ d in
-        for row in rows
-        where d.hidden[row.day] != row.uuid
-          && (d.weights[row.day] == nil || d.imported[row.day] != nil)
-        {
-          d.weights[row.day] = row.kg
-          d.imported[row.day] = row.uuid
+    busy = true
+    defer {
+      busy = false
+      if refreshRequested {
+        refreshRequested = false
+        Task { await self.sync() }
+      }
+    }
+    do {
+      if connect || historyMode != nil {
+        try await health.request(extended: historyMode != nil)
+        guard unlocked,
+          change({ d in
+            d.health = true
+            if let allow = historyMode {
+              var log = d.history ?? HealthHistory()
+              log.enabled = true
+              log.allowProfileHeight = allow
+              d.history = log
+            }
+          })
+        else { return }
+      }
+      let extended = diary.history?.enabled == true
+      let (rows, size) = try await health.read()
+      guard diary.health, unlocked else { return }
+      if let size, (50...275).contains(size) {
+        healthHeight = (size * 10).rounded() / 10
+      } else {
+        healthHeight = nil
+      }
+      guard
+        change({ d in
+          for row in rows
+          where d.hidden[row.day] != row.uuid
+            && (d.weights[row.day] == nil || d.imported[row.day] != nil)
+          {
+            d.weights[row.day] = row.kg
+            d.imported[row.day] = row.uuid
+          }
+        })
+      else { return }
+      var sizes = [String: Double]()
+      var indices = [String: Double]()
+      if extended && health.bmiWritable {
+        sizes = try await health.daily(health.height, unit: .meterUnit(with: .centi))
+        indices = try await health.daily(health.index, unit: .count())
+      }
+      guard unlocked, diary.health else { return }
+      let snapshot = diary
+      let plan = HealthPlan(
+        snapshot, today: Day.key(Date()),
+        knownWeights: Dictionary(uniqueKeysWithValues: rows.map { ($0.day, $0.kg) }),
+        knownBMI: indices, sizes: sizes)
+      var notes = [String]()
+      if health.writable {
+        try await health.save(plan.weights, isBMI: false)
+        if !plan.weights.isEmpty {
+          guard
+            change({ d in
+              if d.history == nil { d.history = HealthHistory() }
+              for (day, kg) in plan.weights where d.weights[day] == kg {
+                d.history?.weights[day] = kg
+                if d.pending[day] == snapshot.pending[day] { d.pending[day] = nil }
+              }
+            })
+          else { return }
         }
-      })
-    else { return }
-    status =
-      rows.isEmpty
-      ? "Keine Gewichte lesbar. Prüfe die Freigaben."
-      : "Zuletzt geprüft um " + Date().formatted(date: .omitted, time: .shortened)
+      } else {
+        notes.append("Schreibzugriff für Gewicht fehlt.")
+      }
+      if extended && unlocked && diary.health {
+        if health.bmiWritable {
+          let values = plan.indices.filter { diary.weights[$0.key] == snapshot.weights[$0.key] }
+          try await health.save(values, isBMI: true)
+          if !values.isEmpty {
+            guard
+              change({ d in
+                for (day, bmi) in values where d.weights[day] == snapshot.weights[day] {
+                  d.history?.indices[day] = bmi
+                  d.history?.heights[day] = plan.heights[day]
+                }
+              })
+            else { return }
+          }
+          if plan.missing > 0 {
+            notes.append("Ohne passende Grösse: " + String(plan.missing) + " Tage.")
+          }
+        } else {
+          notes.append("Schreibzugriff für BMI fehlt.")
+        }
+        if plan.conflicts > 0 {
+          notes.append("Abweichende Health-Werte übersprungen: " + String(plan.conflicts) + ".")
+        }
+        if historyMode != nil {
+          message =
+            "An Health übertragen: " + String(health.writable ? plan.weights.count : 0)
+            + " Gewichtswerte und " + String(health.bmiWritable ? plan.indices.count : 0)
+            + " BMI-Werte. " + notes.joined(separator: " ")
+        }
+      }
+      status =
+        notes.isEmpty
+        ? "Zuletzt abgeglichen um " + Date().formatted(date: .omitted, time: .shortened)
+        : notes.joined(separator: " ")
+    } catch { status = "Abgleich nicht abgeschlossen. Prüfe Health und die Freigaben." }
   }
   func reminder(_ minutes: Int?) async {
     let center = UNUserNotificationCenter.current()

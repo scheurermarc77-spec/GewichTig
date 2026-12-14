@@ -95,6 +95,7 @@ struct BMI {
   }
 }
 struct Diary: Codable {
+  var history: HealthHistory?
   var weights: [String: Double] = [:]
   var profile: Profile?
   var health = false
@@ -116,6 +117,9 @@ struct Diary: Codable {
     if health { pending[day] = Int(Date().timeIntervalSince1970 * 1000) }
   }
   mutating func remove(_ day: String) {
+    history?.weights[day] = nil
+    history?.indices[day] = nil
+    history?.heights[day] = nil
     weights[day] = nil
     pending[day] = nil
     if let uuid = imported.removeValue(forKey: day) { hidden[day] = uuid }
@@ -136,5 +140,70 @@ struct Backup: Codable {
       b.profile?.valid != false, !b.weights.isEmpty || b.profile != nil
     else { throw CocoaError(.fileReadCorruptFile) }
     return b
+  }
+}
+
+// Optional so that the first TestFlight version's diary remains readable.
+struct HealthHistory: Codable {
+  var enabled = false
+  var allowProfileHeight = false
+  var weights: [String: Double] = [:]
+  var indices: [String: Double] = [:]
+  var heights: [String: Double] = [:]
+}
+
+struct HealthPlan {
+  var weights: [String: Double] = [:]
+  var indices: [String: Double] = [:]
+  var heights: [String: Double] = [:]
+  var missing = 0
+  var conflicts = 0
+
+  init(
+    _ d: Diary, today: String, knownWeights: [String: Double], knownBMI: [String: Double],
+    sizes: [String: Double]
+  ) {
+    let history = d.history ?? HealthHistory()
+    for (day, kg) in d.weights where day <= today {
+      let manual = d.pending[day] != nil
+      guard manual || history.enabled else { continue }
+      if d.imported[day] == nil {
+        if manual || (knownWeights[day] == nil && history.weights[day] != kg) {
+          weights[day] = kg
+        } else if let other = knownWeights[day], other != kg, history.weights[day] != kg {
+          conflicts += 1
+          continue
+        }
+      }
+      guard history.enabled else { continue }
+      let cm: Double?
+      if let saved = history.heights[day], history.indices[day] != nil && day != today {
+        cm = saved
+      } else if day == today, let profile = d.profile {
+        cm = profile.cm
+      } else if let measured = sizes[day] {
+        cm = measured
+      } else if history.allowProfileHeight, let p = d.profile, p.birth == nil {
+        cm = p.cm
+      } else {
+        cm = nil
+      }
+      guard let cm, (50...275).contains(cm) else {
+        missing += 1
+        continue
+      }
+      let bmi = (kg * 1_000_000 / (cm * cm)).rounded() / 100
+      guard bmi.isFinite, bmi > 0 else {
+        missing += 1
+        continue
+      }
+      if let previous = history.indices[day] {
+        if previous == bmi { continue }
+      } else if knownBMI[day] != nil {
+        continue
+      }
+      indices[day] = bmi
+      heights[day] = cm
+    }
   }
 }
