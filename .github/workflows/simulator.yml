@@ -2,13 +2,13 @@ name: iOS Simulator
 on:
   push:
     branches: [ios/gewichtig]
-    paths: ['iOS/**', '.github/workflows/simulator.yml']
+    paths: ['iOS/**']
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   smoke:
-    runs-on: macos-15
+    runs-on: macos-15-intel
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
