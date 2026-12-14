@@ -2,7 +2,7 @@ name: iPhone
 on:
   push:
     paths: ['iOS/**']
-    branches: ['ios/gewichtig', main]
+    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read
