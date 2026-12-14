@@ -84,6 +84,19 @@ function bmiSetup(){
     update(next)
   }
 }
+function weightGoal(cm,weight){
+  // Integer millimetres and tenths of a kg keep the upper bound exclusive.
+  const square=Math.round(cm*10)**2
+  const min=Math.ceil(185*square/1000000)
+  const max=Math.ceil(250*square/1000000)-1
+  const current=Math.round(weight*10)
+  const target=Math.max(min,Math.min(max,current))
+  const range=num(min/10)+'–'+kg(max/10)
+  const inside=current===target
+  return `<div class="goal"><div class="row"><b>Gewichtsziel</b><span>${inside?'Im Zielbereich':kg(target/10)}</span></div>
+    <p>${inside?'Dein Gewicht liegt im grünen Bereich.':'Nächster Wert im grünen Bereich.'}</p>
+    <div class="row"><span>Zielbereich</span><b>${range}</b></div></div>`
+}
 function bmiCard(){
   const p=profile(),d=days().at(-1)
   const card=body=>`<section class="bmi"><div class="row"><h2>Aktueller BMI</h2><button onclick="bmiSetup()">${p?'Profil ändern':'Einrichten'}${icon('arrow')}</button></div>${body}</section>`
@@ -103,8 +116,9 @@ function bmiCard(){
     <p>${fmt(d)} · ${kg(data[d])} · ${String(p.cm).replace('.',',')} cm</p>
     <div class="track" aria-hidden="true"><i style="left:${x(lo)}%;width:${x(hi)-x(lo)}%"></i><b style="left:${x(value)}%"></b></div>
     <div class="ref">Referenzbereich <b>${young?'ca. ':''}${shown(lo)} bis unter ${shown(hi)}</b></div>
+    ${young?'':weightGoal(p.cm,data[d])}
     <details><summary>Wie wird der BMI eingeordnet?</summary><p>Gewicht in kg geteilt durch die Körpergrösse in Metern zum Quadrat. Für die Einordnung zählen die ungerundeten Werte.</p>
-    <p>${young?'Mit '+Math.floor(m/12)+' Jahren und '+m%12+' Monaten gilt die '+(p.sex==='1'?'männliche':'weibliche')+' CDC-Kurve vom 5. bis unter das 85. Perzentil. Aktualisiere die Grösse bei Wachstum. Besprich Fragen mit der Kinderarztpraxis.':'Ab 20 Jahren gilt der allgemeine CDC-Bereich.'} Der BMI ist eine Orientierung, kein persönlicher Idealwert und keine Diagnose.</p>
+    <p>${young?'Mit '+Math.floor(m/12)+' Jahren und '+m%12+' Monaten gilt die '+(p.sex==='1'?'männliche':'weibliche')+' CDC-Kurve vom 5. bis unter das 85. Perzentil. Aktualisiere die Grösse bei Wachstum. Besprich Fragen mit der Kinderarztpraxis.':'Ab 20 Jahren gilt der allgemeine CDC-Bereich. Das Gewichtsziel zeigt den nächstgelegenen Wert innerhalb dieses Bereichs in 100-Gramm-Schritten. Es dient nur als Orientierung.'} Der BMI ist eine Orientierung, kein persönlicher Idealwert und keine Diagnose.</p>
     <a href="https://www.cdc.gov/bmi/${young?'child-teen-calculator':'adult-calculator'}/bmi-categories.html" target="_blank" rel="noreferrer">Quelle (CDC)</a></details>`)
 }
 
