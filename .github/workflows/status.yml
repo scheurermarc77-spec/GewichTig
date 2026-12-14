@@ -60,5 +60,11 @@ jobs:
           puts "Automatic: #{group&.dig('attributes','hasAccessToAllBuilds').inspect}"
           detail=get("builds/#{b['id']}/buildBetaDetail",{'fields[buildBetaDetails]'=>'internalBuildState'})
           puts "Internal: #{detail['attributes']['internalBuildState']}"
+          if group
+            builds=get("betaGroups/#{group['id']}/builds",{'fields[builds]'=>'version'})
+            puts "Assigned: #{builds.any?{|x| x['id']==b['id']}}"
+            testers=get("betaGroups/#{group['id']}/betaTesters",{'fields[betaTesters]'=>'state'})
+            puts "Tester status: #{testers.map{|x| x.dig('attributes','state')}.uniq.join(',')}"
+          end
           RUBY
           ruby "$RUNNER_TEMP/check.rb" "$KEY"
