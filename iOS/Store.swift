@@ -71,6 +71,7 @@ import UserNotifications
       return
     }
     busy = true
+    status = connect || historyMode != nil ? "Health-Freigabe wird angefragt …" : "Abgleich läuft …"
     defer {
       busy = false
       if refreshRequested {
@@ -81,6 +82,7 @@ import UserNotifications
     do {
       if connect || historyMode != nil {
         try await health.request(extended: historyMode != nil)
+        status = "Abgleich läuft …"
         guard unlocked,
           change({ d in
             d.health = true
@@ -165,17 +167,28 @@ import UserNotifications
           notes.append("Abweichende Health-Werte übersprungen: " + String(plan.conflicts) + ".")
         }
         if historyMode != nil {
-          message =
+          notes.insert(
             "An Health übertragen: " + String(health.writable ? plan.weights.count : 0)
             + " Gewichtswerte und " + String(health.bmiWritable ? plan.indices.count : 0)
-            + " BMI-Werte. " + notes.joined(separator: " ")
+            + " BMI-Werte.", at: 0)
         }
       }
       status =
         notes.isEmpty
         ? "Zuletzt abgeglichen um " + Date().formatted(date: .omitted, time: .shortened)
         : notes.joined(separator: " ")
-    } catch { status = "Abgleich nicht abgeschlossen. Prüfe Health und die Freigaben." }
+    } catch {
+      let e = error as NSError
+      let reason = e.localizedDescription
+      if reason.localizedCaseInsensitiveContains("entitlement") {
+        status = "Dieser App-Version fehlt die HealthKit-Berechtigung. Bitte prüfe in TestFlight, ob ein Update verfügbar ist."
+      } else if e.domain == NSCocoaErrorDomain && e.code == CocoaError.featureUnsupported.rawValue {
+        status = "Apple Health ist auf diesem Gerät nicht verfügbar."
+      } else {
+        status = "Health konnte den Abgleich nicht abschliessen. " + reason
+      }
+      status += " (\(e.domain) \(e.code))"
+    }
   }
   func reminder(_ minutes: Int?) async {
     let center = UNUserNotificationCenter.current()

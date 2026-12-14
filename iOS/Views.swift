@@ -461,6 +461,18 @@ struct Settings: View {
   @State var kind = UTType.json
   @State var exporting = false
   @State var notice = ""
+
+  @MainActor private func syncHealth(connect: Bool = false, history: Bool? = nil) {
+    Task {
+      await s.sync(connect: connect, historyMode: history)
+      guard s.unlocked else { return }
+      notice = s.status
+      if s.diary.health && s.diary.history?.enabled != true && connect {
+        notice += "\nFür bisherige Einträge wähle «Verlauf und BMI übertragen»."
+      }
+    }
+  }
+
   var body: some View {
     Form {
       Section("Privatsphäre") {
@@ -489,7 +501,7 @@ struct Settings: View {
               }
             }
           }
-          Button("Jetzt abgleichen") { Task { await s.sync() } }
+          Button("Jetzt abgleichen") { syncHealth() }
           Button("Verbindung trennen") {
             s.change {
               $0.health = false
@@ -501,7 +513,7 @@ struct Settings: View {
             s.status = "Noch kein Abgleich"
           }
         } else {
-          Button("Health verbinden") { Task { await s.sync(connect: true) } }
+          Button("Health verbinden") { syncHealth(connect: true) }
         }
         if s.diary.history?.enabled != true {
           Button("Verlauf und BMI übertragen") { historyPrompt = true }
@@ -511,11 +523,11 @@ struct Settings: View {
             ) {
               if let p = s.diary.profile, p.birth == nil {
                 Button("Bei fehlender Grösse " + number(p.cm) + " cm verwenden") {
-                  Task { await s.sync(historyMode: true) }
+                  syncHealth(history: true)
                 }
               }
               Button("Frühere BMI nur mit Grösse vom Messtag") {
-                Task { await s.sync(historyMode: false) }
+                syncHealth(history: false)
               }
               Button("Abbrechen", role: .cancel) {}
             } message: {

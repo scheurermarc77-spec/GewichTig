@@ -1,12 +1,15 @@
 name: GewichTig TestFlight
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/testflight.yml']
 permissions:
   contents: read
 concurrency: gewichtig-testflight
 jobs:
   upload:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || github.event.before == 'e552acfee4badff0b946002a4e84ca0a76bb5caf')
     runs-on: macos-15-intel
     timeout-minutes: 30
     steps:
@@ -72,7 +75,11 @@ jobs:
             build=get('builds',{'filter[app]'=>app['id'],'filter[version]'=>ARGV[1]}).first
             state=build ? build['attributes']['processingState'] : 'WAITING'
             puts "Apple processing: #{state}"
-            exit if state=='VALID'
+            if state=='VALID'
+              detail=get("builds/#{build['id']}/buildBetaDetail",{'fields[buildBetaDetails]'=>'internalBuildState'})
+              puts "Test status: #{detail['attributes']['internalBuildState']}"
+              exit
+            end
             abort('::error::Apple processing failed') if ['FAILED','INVALID'].include?(state)
             sleep 20
           end
@@ -83,6 +90,19 @@ jobs:
           archive="$RUNNER_TEMP/GewichTig.xcarchive"
           build="$GITHUB_RUN_NUMBER.$GITHUB_RUN_ATTEMPT"
           xcodebuild -quiet -project GewichTig.xcodeproj -scheme GewichTig -configuration Release -destination 'generic/platform=iOS' -archivePath "$archive" DEVELOPMENT_TEAM="$APPLE_TEAM_ID" CODE_SIGN_STYLE=Automatic CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" CURRENT_PROJECT_VERSION="$build" archive
+          app="$archive/Products/Applications/GewichTig.app"
+          for key in NSHealthShareUsageDescription NSHealthUpdateUsageDescription; do
+            test -n "$(plutil -extract "$key" raw "$app/Info.plist")"
+          done
+          # Retain HealthKit when the unsigned archive is re-signed for TestFlight.
+          if ! codesign -d --entitlements - "$app" 2>/dev/null | grep -q com.apple.developer.healthkit; then
+            echo "Archive lacks HealthKit before signing"
+          fi
+          codesign --force --sign - --entitlements GewichTig.entitlements "$app"
+          codesign --verify --strict "$app"
+          codesign -d --entitlements - "$app" > "$RUNNER_TEMP/rights.plist"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :com.apple.developer.healthkit' "$RUNNER_TEMP/rights.plist")" = true
+          echo "HealthKit verified in archive"
           plist="$RUNNER_TEMP/Export.plist"
           plutil -create xml1 "$plist"
           plutil -insert method -string app-store-connect "$plist"
