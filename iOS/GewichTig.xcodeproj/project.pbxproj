@@ -1,0 +1,253 @@
+// !$*UTF8*$!
+{
+"archiveVersion" = 1;
+"classes" = {
+};
+"objectVersion" = 56;
+"objects" = {
+"000000000000000000000064" = {
+"isa" = "PBXFileReference";
+"path" = "Domain.swift";
+"sourceTree" = "<group>";
+"lastKnownFileType" = "sourcecode.swift";
+};
+"0000000000000000000000C8" = {
+"isa" = "PBXBuildFile";
+"fileRef" = "000000000000000000000064";
+};
+"000000000000000000000065" = {
+"isa" = "PBXFileReference";
+"path" = "Store.swift";
+"sourceTree" = "<group>";
+"lastKnownFileType" = "sourcecode.swift";
+};
+"0000000000000000000000C9" = {
+"isa" = "PBXBuildFile";
+"fileRef" = "000000000000000000000065";
+};
+"000000000000000000000066" = {
+"isa" = "PBXFileReference";
+"path" = "Health.swift";
+"sourceTree" = "<group>";
+"lastKnownFileType" = "sourcecode.swift";
+};
+"0000000000000000000000CA" = {
+"isa" = "PBXBuildFile";
+"fileRef" = "000000000000000000000066";
+};
+"000000000000000000000067" = {
+"isa" = "PBXFileReference";
+"path" = "Views.swift";
+"sourceTree" = "<group>";
+"lastKnownFileType" = "sourcecode.swift";
+};
+"0000000000000000000000CB" = {
+"isa" = "PBXBuildFile";
+"fileRef" = "000000000000000000000067";
+};
+"000000000000000000000068" = {
+"isa" = "PBXFileReference";
+"path" = "Reports.swift";
+"sourceTree" = "<group>";
+"lastKnownFileType" = "sourcecode.swift";
+};
+"0000000000000000000000CC" = {
+"isa" = "PBXBuildFile";
+"fileRef" = "000000000000000000000068";
+};
+"000000000000000000000069" = {
+"isa" = "PBXFileReference";
+"path" = "Assets.xcassets";
+"sourceTree" = "<group>";
+"lastKnownFileType" = "folder.assetcatalog";
+};
+"0000000000000000000000CD" = {
+"isa" = "PBXBuildFile";
+"fileRef" = "000000000000000000000069";
+};
+"00000000000000000000006A" = {
+"isa" = "PBXFileReference";
+"path" = "Curves.json";
+"sourceTree" = "<group>";
+"lastKnownFileType" = "text.json";
+};
+"0000000000000000000000CE" = {
+"isa" = "PBXBuildFile";
+"fileRef" = "00000000000000000000006A";
+};
+"00000000000000000000006B" = {
+"isa" = "PBXFileReference";
+"path" = "PrivacyInfo.xcprivacy";
+"sourceTree" = "<group>";
+"lastKnownFileType" = "text.xml";
+};
+"0000000000000000000000CF" = {
+"isa" = "PBXBuildFile";
+"fileRef" = "00000000000000000000006B";
+};
+"00000000000000000000006C" = {
+"isa" = "PBXFileReference";
+"path" = "GewichTig.entitlements";
+"sourceTree" = "<group>";
+"lastKnownFileType" = "text.plist.entitlements";
+};
+"000000000000000000000003" = {
+"isa" = "PBXFileReference";
+"path" = "GewichTig.app";
+"sourceTree" = "BUILT_PRODUCTS_DIR";
+"explicitFileType" = "wrapper.application";
+};
+"000000000000000000000004" = {
+"isa" = "PBXGroup";
+"name" = "Products";
+"sourceTree" = "<group>";
+"children" = ("000000000000000000000003",);
+};
+"000000000000000000000005" = {
+"isa" = "PBXGroup";
+"sourceTree" = "<group>";
+"children" = ("000000000000000000000064","000000000000000000000065","000000000000000000000066","000000000000000000000067","000000000000000000000068","000000000000000000000069","00000000000000000000006A","00000000000000000000006B","00000000000000000000006C","000000000000000000000004",);
+};
+"000000000000000000000006" = {
+"isa" = "PBXSourcesBuildPhase";
+"files" = ("0000000000000000000000C8","0000000000000000000000C9","0000000000000000000000CA","0000000000000000000000CB","0000000000000000000000CC",);
+"buildActionMask" = 2147483647;
+"runOnlyForDeploymentPostprocessing" = 0;
+};
+"000000000000000000000007" = {
+"isa" = "PBXFrameworksBuildPhase";
+"files" = ();
+"buildActionMask" = 2147483647;
+"runOnlyForDeploymentPostprocessing" = 0;
+};
+"000000000000000000000008" = {
+"isa" = "PBXResourcesBuildPhase";
+"files" = ("0000000000000000000000CD","0000000000000000000000CE","0000000000000000000000CF",);
+"buildActionMask" = 2147483647;
+"runOnlyForDeploymentPostprocessing" = 0;
+};
+"00000000000000000000000B" = {
+"isa" = "XCBuildConfiguration";
+"name" = "Debug";
+"buildSettings" = {
+"SDKROOT" = "iphoneos";
+"IPHONEOS_DEPLOYMENT_TARGET" = "17.0";
+"CLANG_ENABLE_MODULES" = "YES";
+"SWIFT_VERSION" = "5.0";
+"ENABLE_USER_SCRIPT_SANDBOXING" = "YES";
+"SWIFT_OPTIMIZATION_LEVEL" = "-Onone";
+"DEBUG_INFORMATION_FORMAT" = "dwarf";
+};
+};
+"00000000000000000000000C" = {
+"isa" = "XCBuildConfiguration";
+"name" = "Release";
+"buildSettings" = {
+"SDKROOT" = "iphoneos";
+"IPHONEOS_DEPLOYMENT_TARGET" = "17.0";
+"CLANG_ENABLE_MODULES" = "YES";
+"SWIFT_VERSION" = "5.0";
+"ENABLE_USER_SCRIPT_SANDBOXING" = "YES";
+"SWIFT_OPTIMIZATION_LEVEL" = "-O";
+"DEBUG_INFORMATION_FORMAT" = "dwarf-with-dsym";
+};
+};
+"00000000000000000000000A" = {
+"isa" = "XCConfigurationList";
+"defaultConfigurationIsVisible" = 0;
+"defaultConfigurationName" = "Release";
+"buildConfigurations" = ("00000000000000000000000B","00000000000000000000000C",);
+};
+"000000000000000000000015" = {
+"isa" = "XCBuildConfiguration";
+"name" = "Debug";
+"buildSettings" = {
+"PRODUCT_BUNDLE_IDENTIFIER" = "ch.scheurer.gewichtig";
+"PRODUCT_NAME" = "GewichTig";
+"MARKETING_VERSION" = "1.0";
+"CURRENT_PROJECT_VERSION" = "1";
+"TARGETED_DEVICE_FAMILY" = "1";
+"CODE_SIGN_STYLE" = "Automatic";
+"CODE_SIGN_ENTITLEMENTS" = "GewichTig.entitlements";
+"GENERATE_INFOPLIST_FILE" = "YES";
+"ASSETCATALOG_COMPILER_APPICON_NAME" = "AppIcon";
+"INFOPLIST_KEY_CFBundleDisplayName" = "GewichTig";
+"INFOPLIST_KEY_UILaunchScreen_Generation" = "YES";
+"INFOPLIST_KEY_UIApplicationSceneManifest_Generation" = "YES";
+"INFOPLIST_KEY_UISupportedInterfaceOrientations" = "UIInterfaceOrientationPortrait";
+"INFOPLIST_KEY_NSHealthShareUsageDescription" = "Mit deiner Erlaubnis liest GewichTig Gewicht und Körpergrösse für deine Statistik und deinen BMI.";
+"INFOPLIST_KEY_NSHealthUpdateUsageDescription" = "GewichTig kann deine gespeicherten Gewichtsmessungen in Apple Health eintragen.";
+"INFOPLIST_KEY_NSFaceIDUsageDescription" = "Entsperre deine persönlichen Messungen mit Face ID.";
+"SUPPORTS_MACCATALYST" = "NO";
+"SWIFT_OPTIMIZATION_LEVEL" = "-Onone";
+"DEBUG_INFORMATION_FORMAT" = "dwarf";
+};
+};
+"000000000000000000000016" = {
+"isa" = "XCBuildConfiguration";
+"name" = "Release";
+"buildSettings" = {
+"PRODUCT_BUNDLE_IDENTIFIER" = "ch.scheurer.gewichtig";
+"PRODUCT_NAME" = "GewichTig";
+"MARKETING_VERSION" = "1.0";
+"CURRENT_PROJECT_VERSION" = "1";
+"TARGETED_DEVICE_FAMILY" = "1";
+"CODE_SIGN_STYLE" = "Automatic";
+"CODE_SIGN_ENTITLEMENTS" = "GewichTig.entitlements";
+"GENERATE_INFOPLIST_FILE" = "YES";
+"ASSETCATALOG_COMPILER_APPICON_NAME" = "AppIcon";
+"INFOPLIST_KEY_CFBundleDisplayName" = "GewichTig";
+"INFOPLIST_KEY_UILaunchScreen_Generation" = "YES";
+"INFOPLIST_KEY_UIApplicationSceneManifest_Generation" = "YES";
+"INFOPLIST_KEY_UISupportedInterfaceOrientations" = "UIInterfaceOrientationPortrait";
+"INFOPLIST_KEY_NSHealthShareUsageDescription" = "Mit deiner Erlaubnis liest GewichTig Gewicht und Körpergrösse für deine Statistik und deinen BMI.";
+"INFOPLIST_KEY_NSHealthUpdateUsageDescription" = "GewichTig kann deine gespeicherten Gewichtsmessungen in Apple Health eintragen.";
+"INFOPLIST_KEY_NSFaceIDUsageDescription" = "Entsperre deine persönlichen Messungen mit Face ID.";
+"SUPPORTS_MACCATALYST" = "NO";
+"SWIFT_OPTIMIZATION_LEVEL" = "-O";
+"DEBUG_INFORMATION_FORMAT" = "dwarf-with-dsym";
+};
+};
+"000000000000000000000014" = {
+"isa" = "XCConfigurationList";
+"defaultConfigurationIsVisible" = 0;
+"defaultConfigurationName" = "Release";
+"buildConfigurations" = ("000000000000000000000015","000000000000000000000016",);
+};
+"000000000000000000000002" = {
+"isa" = "PBXNativeTarget";
+"buildConfigurationList" = "000000000000000000000014";
+"name" = "GewichTig";
+"productName" = "GewichTig";
+"productReference" = "000000000000000000000003";
+"productType" = "com.apple.product-type.application";
+"buildPhases" = ("000000000000000000000006","000000000000000000000007","000000000000000000000008",);
+"dependencies" = ();
+"buildRules" = ();
+};
+"000000000000000000000001" = {
+"isa" = "PBXProject";
+"buildConfigurationList" = "00000000000000000000000A";
+"compatibilityVersion" = "Xcode 14.0";
+"developmentRegion" = "de";
+"knownRegions" = ("de","Base",);
+"mainGroup" = "000000000000000000000005";
+"productRefGroup" = "000000000000000000000004";
+"projectDirPath" = "";
+"projectRoot" = "";
+"targets" = ("000000000000000000000002",);
+"attributes" = {
+"TargetAttributes" = {
+"000000000000000000000002" = {
+"SystemCapabilities" = {
+"com.apple.HealthKit" = {
+"enabled" = 1;
+};
+};
+};
+};
+};
+};
+};
+"rootObject" = "000000000000000000000001";
+}
