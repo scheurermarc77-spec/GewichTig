@@ -1,8 +1,15 @@
 const $=s=>document.querySelector(s), dialog=$('dialog'), key='gewicht.v1'
+document.addEventListener('input', event => {
+  const field = event.target
+  if (!['weight','cm'].includes(field.id) || !field.value.includes(',')) return
+  const {selectionStart, selectionEnd} = field
+  field.value = field.value.replaceAll(',', '.')
+  field.setSelectionRange(selectionStart, selectionEnd)
+})
 const paths={scale:'M8 3H16Q21 3 21 8V16Q21 21 16 21H8Q3 21 3 16V8Q3 3 8 3 M7 9Q12 5 17 9M12 12L14 8',settings:'M3 7H6M10 7H21M3 17H14M18 17H21M6 7a2 2 0 1 0 4 0a2 2 0 1 0 -4 0M14 17a2 2 0 1 0 4 0a2 2 0 1 0 -4 0',cal:'M4 5H20V21H4ZM4 10H20M8 3V7M16 3V7',plus:'M5 12H19M12 5V19',minus:'M5 12H19',home:'M3 10L12 3L21 10V20H15V14H9V20H3Z',list:'M8 6H21M8 12H21M8 18H21M3 6H4M3 12H4M3 18H4',stats:'M5 20V12M12 20V4M19 20V9',trend:'M3 17L10 10L14 14L21 6M15 6H21V12',arrow:'M10 6L16 12L10 18',avg:'M5 19L19 5M20 12A8 8 0 1 1 4 12A8 8 0 1 1 20 12',save:'M4 12L10 18L20 6'}
 const icon=k=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+paths[k]+'"/></svg>'
 $('#logo').innerHTML=icon('scale');$('#settings').innerHTML=icon('settings')
-const iso=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-'),today=()=>iso(new Date()),date=d=>new Date(d+'T12:00:00'),ago=n=>{let d=new Date();d.setDate(d.getDate()-n);return iso(d)},fmt=(d,opt={day:'numeric',month:'long',year:'numeric'})=>date(d).toLocaleDateString('de-CH',opt),num=v=>v.toFixed(1).replace('.',','),kg=v=>v==null?'–':num(v)+' kg',delta=v=>(v>0?'+':'')+kg(v)
+const iso=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-'),today=()=>iso(new Date()),date=d=>new Date(d+'T12:00:00'),ago=n=>{let d=new Date();d.setDate(d.getDate()-n);return iso(d)},fmt=(d,opt={day:'numeric',month:'long',year:'numeric'})=>date(d).toLocaleDateString('de-CH',opt),num=v=>v.toFixed(1),kg=v=>v==null?'–':num(v)+' kg',delta=v=>(v>0?'+':'')+kg(v)
 let data={},tab=0,range=30,day=today(),timer,now=today()
 function toast(t){$('#toast').textContent=t;clearTimeout(timer);timer=setTimeout(()=>$('#toast').textContent='',2600)}
 function valid(o){return o&&typeof o==='object'&&!Array.isArray(o)&&Object.entries(o).every(([d,v])=>/^\d{4}-\d\d-\d\d$/.test(d)&&iso(date(d))===d&&d<=today()&&Number.isFinite(v)&&v>0&&v<1000&&Number.isInteger(v*10))}
@@ -13,7 +20,7 @@ function render(){
 let all=days(),ds=all.filter(d=>!range||d>=ago(range-1)),values=ds.map(d=>data[d]),n=ds.length
 $('#title').textContent=['Mein Gewicht','Einträge','Statistik'][tab]
 $('nav').innerHTML=['Übersicht','Einträge','Statistik'].map((t,i)=>'<button class="'+(tab===i?'active':'')+'" onclick="go('+i+')">'+icon(['home','list','stats'][i])+t+'</button>').join('')
-let hero='<section id="hero"><label class="date">'+icon('cal')+label(day)+'<input type="date" aria-label="Datum wählen" value="'+day+'" max="'+today()+'" onchange="if(this.value && this.value<=today()){day=this.value;render()}"></label><p>'+(data[day]?'Dein Gewicht':'Gewicht eintragen')+'</p><form><div class="measure"><button type="button" aria-label="100 Gramm weniger" onclick="step(-1)">'+icon('minus')+'</button><input id="weight" aria-label="Gewicht in Kilogramm" inputmode="decimal" placeholder="–,–" maxlength="5" onfocus="this.select()" value="'+(data[day]?num(data[day]):'')+'"><b>kg</b><button type="button" aria-label="100 Gramm mehr" onclick="step(1)">'+icon('plus')+'</button></div><button class="primary">'+icon('save')+(data[day]?'Änderung speichern':'Gewicht speichern')+'</button></form></section>'
+let hero='<section id="hero"><label class="date">'+icon('cal')+label(day)+'<input type="date" aria-label="Datum wählen" value="'+day+'" max="'+today()+'" onchange="if(this.value && this.value<=today()){day=this.value;render()}"></label><p>'+(data[day]?'Dein Gewicht':'Gewicht eintragen')+'</p><form><div class="measure"><button type="button" aria-label="100 Gramm weniger" onclick="step(-1)">'+icon('minus')+'</button><input id="weight" aria-label="Gewicht in Kilogramm" inputmode="decimal" placeholder="–.–" maxlength="5" onfocus="this.select()" value="'+(data[day]?num(data[day]):'')+'"><b>kg</b><button type="button" aria-label="100 Gramm mehr" onclick="step(1)">'+icon('plus')+'</button></div><button class="primary">'+icon('save')+(data[day]?'Änderung speichern':'Gewicht speichern')+'</button></form></section>'
 let graph='<section><div class="row"><h2>Gewichtsverlauf</h2><span class="tag">'+(!all.length?'Beispiel':n===1?'1 Messung':n+' Messungen')+'</span></div><div class="tabs">'+[7,30,90,0].map(r=>'<button class="'+(range===r?'active':'')+'" onclick="period('+r+')">'+(r?r+' Tage':'Alle')+'</button>').join('')+'</div>'+chart(ds,!all.length)+'<div class="muted" id="hint">'+(!all.length?'Nach dem ersten Eintrag siehst du hier deine Werte.':n?fmt(ds[0])+(n>1?' – '+fmt(ds.at(-1)):' · '+kg(values[0])):'Keine Messungen in diesem Zeitraum.')+'</div></section>'
 let metrics='<div class="metrics">'+[['avg','Durchschnitt',n?kg(Math.round(values.reduce((a,b)=>a+Math.round(b*10),0)/n)/10):'–'],['trend','Veränderung',n>1?delta(Math.round((values.at(-1)-values[0])*10)/10):'–'],['minus','Tiefstwert',n?kg(Math.min(...values)):'–'],['plus','Höchstwert',n?kg(Math.max(...values)):'–']].slice(0,tab===2?4:2).map(([ic,t,v])=>'<section><small>'+icon(ic)+t+'</small><strong>'+v+'</strong></section>').join('')+'</div>'
 let list='<section class="list"><h2>'+(tab?'Alle Messungen':'Letzte Einträge')+'</h2>'+(all.length?all.reverse().slice(0,tab?Infinity:3).map(d=>'<button class="item" onclick="edit(\''+d+'\')"><span>'+label(d)+'<small>'+fmt(d,{weekday:'long'})+'</small></span>'+kg(data[d])+icon('arrow')+'</button>').join(''):'<p>Noch keine Einträge vorhanden.</p>')+'</section>'
@@ -23,7 +30,7 @@ if(!tab)$('form').onsubmit=e=>{e.preventDefault();save(day)}
 function go(i){tab=i;day=today();render();scrollTo(0,0)}
 function period(r){let draft=$('#weight')?.value;range=r;render();if($('#weight'))$('#weight').value=draft}
 function step(s){let w=$('#weight'),v=Number(w.value.replace(',','.'))||data[days().at(-1)];if(!v)return w.focus();w.value=num(Math.max(.1,Math.min(999.9,v+s/10)))}
-function save(d){let raw=$('#weight').value.trim(),v=Number(raw.replace(',','.'));if(!/^\d{1,3}([.,]\d)?$/.test(raw)||v<=0)return alert('Gib dein Gewicht mit maximal einer Nachkommastelle ein, z. B. 72,5.');write({...data,[d]:v},'Gewicht gespeichert')}
+function save(d){let raw=$('#weight').value.trim(),v=Number(raw.replace(',','.'));if(!/^\d{1,3}([.,]\d)?$/.test(raw)||v<=0)return alert('Gib dein Gewicht mit maximal einer Nachkommastelle ein, z. B. 72.5.');write({...data,[d]:v},'Gewicht gespeichert')}
 function chart(ds,demo){
 if(!ds.length&&!demo)return ''
 let vals=demo?[73.2,73,73.1,72.8,72.9,72.6,72.5,72.7,72.4,72.3,72.5,72.2,72.1,72.3,72]:ds.map(d=>data[d])
@@ -54,7 +61,7 @@ function bmiSetup(){
   const p=profile()
   modal(`<h2>Mein BMI-Profil</h2><p>Die App nutzt dein zuletzt gespeichertes Gewicht. Gib die Körpergrösse zum Zeitpunkt dieser Messung an.</p>
   <form id="profileForm">
-  <label>Körpergrösse in cm<input id="cm" required inputmode="decimal" placeholder="z. B. 175,5" value="${p?String(p.cm).replace('.',','):''}"></label>
+  <label>Körpergrösse in cm<input id="cm" required inputmode="decimal" placeholder="z. B. 175.5" value="${p?String(p.cm):''}"></label>
   <label>Alter am Messtag<select required id="group"><option value="">Bitte wählen</option><option value="adult">Ab 20 Jahren</option><option value="young">2 bis 19 Jahre</option></select></label>
   <div id="youth"><label>Geburtsdatum<input type="date" id="birth" max="${today()}" value="${p?.group==='young'?p.birth:''}"></label>
   <label>Geschlecht für die Referenzkurve<select id="sex"><option value="">Bitte wählen</option><option value="2">Weiblich</option><option value="1">Männlich</option></select></label></div>
@@ -109,11 +116,11 @@ function bmiCard(){
   const status=value<lo?'Unter dem Bereich':value>=hi?'Über dem Bereich':'Im Bereich'
   const left=Math.min(lo-5,Math.max(0,value-2)),right=Math.max(hi+5,value+2)
   const x=n=>100*(n-left)/(right-left)
-  const shown=n=>n.toLocaleString('de-CH',{minimumFractionDigits:1,maximumFractionDigits:young?2:1}).replace('.',',')
+  const shown=n=>n.toLocaleString('de-CH',{minimumFractionDigits:1,maximumFractionDigits:young?2:1})
   const score=value<lo&&+value.toFixed(young?2:1)>=+lo.toFixed(young?2:1)?'&lt; '+shown(lo):
     value<hi&&+value.toFixed(young?2:1)>=+hi.toFixed(young?2:1)?'&lt; '+shown(hi):shown(value)
   return card(`<div class="row"><strong>${score}</strong><span class="tag">${status}</span></div>
-    <p>${fmt(d)} · ${kg(data[d])} · ${String(p.cm).replace('.',',')} cm</p>
+    <p>${fmt(d)} · ${kg(data[d])} · ${String(p.cm)} cm</p>
     <div class="track" aria-hidden="true"><i style="left:${x(lo)}%;width:${x(hi)-x(lo)}%"></i><b style="left:${x(value)}%"></b></div>
     <div class="ref">Referenzbereich <b>${young?'ca. ':''}${shown(lo)} bis unter ${shown(hi)}</b></div>
     ${young?'':weightGoal(p.cm,data[d])}

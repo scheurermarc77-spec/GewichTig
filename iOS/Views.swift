@@ -151,7 +151,7 @@ struct Home: View {
     let value = s.diary.weights[today]
     return VStack(spacing: 14) {
       Label("Heute · " + Day.label(today), systemImage: "calendar").font(.subheadline.bold())
-      Text(value.map { number($0) + " kg" } ?? "–,– kg").font(
+      Text(value.map { number($0) + " kg" } ?? "–.– kg").font(
         .system(size: 48, weight: .bold, design: .rounded)
       ).minimumScaleFactor(0.6)
       Button {
@@ -284,6 +284,14 @@ struct Trend: View {
               .symbolSize(v.id == r.id ? 68 : 16)
           }
           RuleMark(x: .value("Auswahl", r.date)).foregroundStyle(purple.opacity(0.25))
+        }.chartYAxis {
+          AxisMarks { value in
+            AxisGridLine()
+            AxisTick()
+            AxisValueLabel {
+              if let kg = value.as(Double.self) { Text(number(kg)) }
+            }
+          }
         }.chartYScale(domain: (lo - 0.5)...(hi + 0.5)).chartXSelection(value: $cursor).frame(
           height: 180)
         Text(Day.label(r.id) + " · " + number(r.kg) + " kg").foregroundStyle(purple).font(
@@ -327,7 +335,7 @@ struct Editor: View {
       Section {
         HStack {
           Button("−") { step(-1) }.buttonStyle(.bordered)
-          TextField("Gewicht", text: $input).keyboardType(.decimalPad).multilineTextAlignment(
+          TextField("Gewicht", text: Binding(get: { input }, set: { input = decimalInput($0) })).keyboardType(.decimalPad).multilineTextAlignment(
             .center
           ).font(.title)
           Text("kg")
@@ -336,7 +344,7 @@ struct Editor: View {
         if !error.isEmpty { Text(error).foregroundStyle(.red) }
         Button(s.diary.weights[key] == nil ? "Gewicht speichern" : "Änderung speichern") {
           guard let kg = decimal(input), Diary.validWeights([key: kg]) else {
-            error = "Gib ein Gewicht von 0,1 bis 999,9 kg mit höchstens einer Nachkommastelle ein."
+            error = "Gib ein Gewicht von 0.1 bis 999.9 kg mit höchstens einer Nachkommastelle ein."
             return
           }
           if s.change({ $0.record(key, kg) }) {
@@ -385,7 +393,7 @@ struct ProfileView: View {
     Form {
       Section("Grösse am Messtag") {
         HStack {
-          TextField("Körpergrösse", text: $height).keyboardType(.decimalPad)
+          TextField("Körpergrösse", text: Binding(get: { height }, set: { height = decimalInput($0) })).keyboardType(.decimalPad)
           Text("cm")
         }
         if s.diary.health, let h = s.healthHeight {

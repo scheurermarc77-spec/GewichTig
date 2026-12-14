@@ -21,10 +21,13 @@ enum Day {
   }
 }
 func number(_ n: Double, _ digits: Int = 1) -> String {
-  String(format: "%.*f", digits, n).replacingOccurrences(of: ".", with: ",")
+  String(format: "%.*f", locale: Locale(identifier: "en_US_POSIX"), digits, n)
+}
+func decimalInput(_ text: String) -> String {
+  text.replacingOccurrences(of: ",", with: ".")
 }
 func decimal(_ s: String) -> Double? {
-  Double(s.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: ",", with: "."))
+  Double(decimalInput(s).trimmingCharacters(in: .whitespacesAndNewlines))
 }
 struct Reading: Identifiable {
   let id: String

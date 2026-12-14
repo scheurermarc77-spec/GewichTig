@@ -6,9 +6,9 @@ let day = "2026-12-14"
 func calc(_ cm: Double, _ kg: Double) -> BMI {
   BMI(Profile(cm: cm), Reading(id: day, kg: kg), tables: table)!
 }
-precondition(calc(175, 82).goal == "76,5 kg")
-precondition(calc(175, 50).goal == "56,7 kg")
-precondition(calc(200, 100).goal == "99,9 kg")
+precondition(calc(175, 82).goal == "76.5 kg")
+precondition(calc(175, 50).goal == "56.7 kg")
+precondition(calc(200, 100).goal == "99.9 kg")
 precondition(calc(200, 74).goal == "Im Zielbereich")
 for sex in ["1", "2"] {
   precondition(table[sex]?.count == 216)
@@ -42,3 +42,10 @@ let native = Backup(weights: old.weights, profile: Profile(cm: 171.5))
 let restored = try Backup.parse(JSONEncoder().encode(native))
 precondition(restored.weights == old.weights && restored.profile?.cm == 171.5)
 print("All 9004 target boundaries and native import passed")
+
+precondition(number(72.5) == "72.5")
+precondition(number(22.34, 2) == "22.34")
+precondition(decimalInput("72,") == "72.")
+precondition(decimal("72.5") == decimal("72,5") && decimal("72.5") == 72.5)
+precondition(decimalInput("175,5") == "175.5")
+print("Decimal point tests passed")
