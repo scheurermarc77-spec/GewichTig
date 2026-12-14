@@ -1,13 +1,16 @@
 name: GewichTig TestFlight
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/testflight.yml']
 permissions:
   contents: read
 concurrency: gewichtig-testflight
 jobs:
   upload:
-    if: github.ref == 'refs/heads/main'
-    runs-on: macos-26
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || github.event.before == '226c75c75bbb4c59b889fb0375be29d39258dda9')
+    runs-on: macos-15-intel
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
@@ -25,6 +28,7 @@ jobs:
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: |
           set -euo pipefail
+          export DEVELOPER_DIR="$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)/Contents/Developer"
           for name in ASC_KEY_ID ASC_ISSUER_ID ASC_PRIVATE_KEY APPLE_TEAM_ID; do
             if [[ -z "${!name:-}" ]]; then echo "::error::Missing $name in GewichTig settings"; exit 1; fi
           done
@@ -38,10 +42,50 @@ jobs:
             base64 -D < "$KEY" > "$KEY.decoded"
             mv "$KEY.decoded" "$KEY"
           fi
+          cat > "$RUNNER_TEMP/check.rb" <<'RUBY'
+          require 'json'
+          require 'base64'
+          require 'openssl'
+          require 'net/http'
+          def enc(s)
+            Base64.urlsafe_encode64(s).delete('=')
+          end
+          def get(path, filters)
+            now = Time.now.to_i
+            header = {alg:'ES256',kid:ENV.fetch('ASC_KEY_ID'),typ:'JWT'}
+            payload = {iss:ENV.fetch('ASC_ISSUER_ID'),iat:now-5,exp:now+600,aud:'appstoreconnect-v1'}
+            data = enc(header.to_json)+'.'+enc(payload.to_json)
+            key = OpenSSL::PKey.read(File.read(ARGV[0]))
+            der = key.sign(OpenSSL::Digest::SHA256.new,data)
+            raw = OpenSSL::ASN1.decode(der).value.map{|n| n.value.to_s(2).rjust(32,"\0")}.join
+            uri = URI("https://api.appstoreconnect.apple.com/v1/"+path)
+            uri.query=URI.encode_www_form(filters)
+            req=Net::HTTP::Get.new(uri)
+            req['Authorization']='Bearer '+data+'.'+enc(raw)
+            res=Net::HTTP.start(uri.host,443,use_ssl:true,open_timeout:15,read_timeout:30){|h|h.request(req)}
+            abort("::error::Apple API HTTP "+res.code+" for "+path) unless res.code=='200'
+            JSON.parse(res.body).fetch('data')
+          end
+          STDOUT.sync=true
+          app=get('apps',{'filter[bundleId]'=>'ch.scheurer.gewichtig'}).first
+          abort('::error::No accessible app with bundle ID ch.scheurer.gewichtig') unless app
+          puts 'App record confirmed'
+          exit if ARGV.length==1
+          35.times do
+            build=get('builds',{'filter[app]'=>app['id'],'filter[version]'=>ARGV[1]}).first
+            state=build ? build['attributes']['processingState'] : 'WAITING'
+            puts "Apple processing: #{state}"
+            exit if state=='VALID'
+            abort('::error::Apple processing failed') if ['FAILED','INVALID'].include?(state)
+            sleep 20
+          end
+          puts '::warning::Processing still pending'
+          RUBY
+          /usr/bin/ruby "$RUNNER_TEMP/check.rb" "$KEY"
           args=(-allowProvisioningUpdates -authenticationKeyPath "$KEY" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID")
           archive="$RUNNER_TEMP/GewichTig.xcarchive"
           build="$GITHUB_RUN_NUMBER.$GITHUB_RUN_ATTEMPT"
-          xcodebuild -project GewichTig.xcodeproj -scheme GewichTig -configuration Release -destination 'generic/platform=iOS' -archivePath "$archive" DEVELOPMENT_TEAM="$APPLE_TEAM_ID" CODE_SIGN_STYLE=Automatic CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" CURRENT_PROJECT_VERSION="$build" archive
+          xcodebuild -quiet -project GewichTig.xcodeproj -scheme GewichTig -configuration Release -destination 'generic/platform=iOS' -archivePath "$archive" DEVELOPMENT_TEAM="$APPLE_TEAM_ID" CODE_SIGN_STYLE=Automatic CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" CURRENT_PROJECT_VERSION="$build" archive
           plist="$RUNNER_TEMP/Export.plist"
           plutil -create xml1 "$plist"
           plutil -insert method -string app-store-connect "$plist"
@@ -50,3 +94,5 @@ jobs:
           plutil -insert signingStyle -string automatic "$plist"
           plutil -insert manageAppVersionAndBuildNumber -bool NO "$plist"
           xcodebuild -exportArchive -archivePath "$archive" -exportOptionsPlist "$plist" -exportPath "$RUNNER_TEMP/export" "${args[@]}"
+          echo "Upload completed: $build"
+          /usr/bin/ruby "$RUNNER_TEMP/check.rb" "$KEY" "$build"
