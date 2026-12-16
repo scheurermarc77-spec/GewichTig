@@ -207,3 +207,25 @@ struct HealthPlan {
     }
   }
 }
+
+enum WeightPeriod: String, CaseIterable {
+  case today = "Heute", week = "Woche", month = "Monat", halfYear = "6 Monate", year = "Jahr"
+
+  func reference(_ day: String) -> String {
+    let offset: DateComponents
+    switch self {
+    case .today: offset = DateComponents(day: -1)
+    case .week: offset = DateComponents(day: -7)
+    case .month: offset = DateComponents(month: -1)
+    case .halfYear: offset = DateComponents(month: -6)
+    case .year: offset = DateComponents(year: -1)
+    }
+    return Day.key(Day.calendar.date(byAdding: offset, to: Day.date(day)!)!)
+  }
+
+  func difference(_ weights: [String: Double], on day: String) -> String {
+    guard let current = weights[day], let previous = weights[reference(day)] else { return "–" }
+    let change = ((current - previous) * 10).rounded() / 10
+    return (change > 0 ? "+" : "") + number(change == 0 ? 0 : change) + " kg"
+  }
+}
