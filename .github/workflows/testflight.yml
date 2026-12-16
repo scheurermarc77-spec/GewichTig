@@ -1,6 +1,12 @@
 name: GewichTig TestFlight
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'iOS/**'
+      - '!iOS/Tests/**'
+      - '!iOS/**/*.md'
 permissions:
   contents: read
 concurrency: gewichtig-testflight
@@ -68,19 +74,28 @@ jobs:
           abort('::error::No accessible app with bundle ID ch.scheurer.gewichtig') unless app
           puts 'App record confirmed'
           exit if ARGV.length==1
+          ready_count = 0
           35.times do
             build=get('builds',{'filter[app]'=>app['id'],'filter[version]'=>ARGV[1]}).first
             state=build ? build['attributes']['processingState'] : 'WAITING'
             puts "Apple processing: #{state}"
             if state=='VALID'
               detail=get("builds/#{build['id']}/buildBetaDetail",{'fields[buildBetaDetails]'=>'internalBuildState'})
-              puts "Test status: #{detail['attributes']['internalBuildState']}"
-              exit
+              status=detail['attributes']['internalBuildState']
+              puts "Test status: #{status}"
+              if status=='IN_BETA_TESTING'
+                File.open(ENV.fetch('GITHUB_STEP_SUMMARY'), 'a') { |f| f.puts "Build #{ARGV[1]} ist im internen Test." }
+                exit
+              end
+              abort("::error::Check TestFlight: #{status}") if ['MISSING_EXPORT_COMPLIANCE','EXPIRED','INVALID'].include?(status)
+              if status=='READY_FOR_BETA_TESTING' && (ready_count = (ready_count || 0) + 1) >= 5
+                abort('::error::Ready but not distributed. Check internal group automatic distribution.')
+              end
             end
             abort('::error::Apple processing failed') if ['FAILED','INVALID'].include?(state)
             sleep 20
           end
-          puts '::warning::Processing still pending'
+          abort('::error::Upload completed, but internal availability has not been confirmed. Check Apple before retrying.')
           RUBY
           /usr/bin/ruby "$RUNNER_TEMP/check.rb" "$KEY"
           args=(-allowProvisioningUpdates -authenticationKeyPath "$KEY" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID")
@@ -88,6 +103,9 @@ jobs:
           build="$GITHUB_RUN_NUMBER.$GITHUB_RUN_ATTEMPT"
           xcodebuild -quiet -project GewichTig.xcodeproj -scheme GewichTig -configuration Release -destination 'generic/platform=iOS' -archivePath "$archive" DEVELOPMENT_TEAM="$APPLE_TEAM_ID" CODE_SIGN_STYLE=Automatic CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" CURRENT_PROJECT_VERSION="$build" archive
           app="$archive/Products/Applications/GewichTig.app"
+          test "$(plutil -extract CFBundleIdentifier raw "$app/Info.plist")" = ch.scheurer.gewichtig
+          test "$(plutil -extract ITSAppUsesNonExemptEncryption raw -expect bool "$app/Info.plist")" = false
+          echo "App identity and export compliance flag verified"
           for key in NSHealthShareUsageDescription NSHealthUpdateUsageDescription; do
             test -n "$(plutil -extract "$key" raw "$app/Info.plist")"
           done
