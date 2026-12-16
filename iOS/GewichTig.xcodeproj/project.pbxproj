@@ -170,6 +170,7 @@
 "CODE_SIGN_STYLE" = "Automatic";
 "CODE_SIGN_ENTITLEMENTS" = "GewichTig.entitlements";
 "GENERATE_INFOPLIST_FILE" = "YES";
+"INFOPLIST_FILE" = "Info.plist";
 "ASSETCATALOG_COMPILER_APPICON_NAME" = "AppIcon";
 "INFOPLIST_KEY_CFBundleDisplayName" = "GewichTig";
 "INFOPLIST_KEY_UILaunchScreen_Generation" = "YES";
@@ -195,6 +196,7 @@
 "CODE_SIGN_STYLE" = "Automatic";
 "CODE_SIGN_ENTITLEMENTS" = "GewichTig.entitlements";
 "GENERATE_INFOPLIST_FILE" = "YES";
+"INFOPLIST_FILE" = "Info.plist";
 "ASSETCATALOG_COMPILER_APPICON_NAME" = "AppIcon";
 "INFOPLIST_KEY_CFBundleDisplayName" = "GewichTig";
 "INFOPLIST_KEY_UILaunchScreen_Generation" = "YES";
