@@ -96,3 +96,26 @@ precondition(WeightPeriod.allCases.map { $0.difference(comparisonWeights, on: co
   == ["-0.1 kg", "+0.3 kg", "0.0 kg", "-0.5 kg", "–"])
 precondition(WeightPeriod.year.reference("2024-02-29") == "2023-02-28")
 precondition(WeightPeriod.today.difference(comparisonWeights, on: "2024-04-01") == "–")
+
+ // Read the original diary format without optional Health history, then simulate an update.
+func testDiaryUpgrade() throws {
+  let fixture = #"""
+  {"weights":{"2024-02-29":72.5,"2026-12-13":72.1},"profile":{"cm":175},
+   "locked":true,"health":true,"reminder":480,"pending":{"2026-12-13":123},
+   "imported":{"2024-02-29":"sample"},"hidden":{"2024-01-01":"hidden"}}
+  """#
+  let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+  defer { try? FileManager.default.removeItem(at: file) }
+  try Data(fixture.utf8).write(to: file)
+  var saved = try JSONDecoder().decode(Diary.self, from: Data(contentsOf: file))
+  precondition(Diary.validWeights(saved.weights) && saved.profile?.valid == true)
+  saved.record("2026-12-14", 71.9)
+  try JSONEncoder().encode(saved).write(to: file, options: .atomic)
+  let reopened = try JSONDecoder().decode(Diary.self, from: Data(contentsOf: file))
+  precondition(reopened.weights == ["2024-02-29":72.5,"2026-12-13":72.1,"2026-12-14":71.9])
+  precondition(reopened.profile?.cm == 175 && reopened.locked && reopened.health)
+  precondition(reopened.reminder == 480 && reopened.pending["2026-12-13"] == 123)
+  precondition(reopened.imported["2024-02-29"] == "sample" && reopened.hidden["2024-01-01"] == "hidden")
+}
+try testDiaryUpgrade()
+print("Diary upgrade and persistence passed")
