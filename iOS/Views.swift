@@ -70,6 +70,7 @@ struct Home: View {
         ScrollView {
           VStack(spacing: 16) {
             hero
+            changes(compact: true)
             bmi
             Trend(items: items)
             if !items.isEmpty {
@@ -99,6 +100,7 @@ struct Home: View {
       NavigationStack {
         ScrollView {
           VStack(spacing: 16) {
+            changes(compact: false)
             Trend(items: items)
             bmi
           }.padding()
@@ -151,18 +153,14 @@ struct Home: View {
     let value = s.diary.weights[today]
     return VStack(spacing: 14) {
       Label("Heute · " + Day.label(today), systemImage: "calendar").font(.subheadline.bold())
-      Text(value.map { number($0) + " kg" } ?? "–.– kg").font(
-        .system(size: 48, weight: .bold, design: .rounded)
-      ).minimumScaleFactor(0.6)
-      Button {
-        panel = .weight(Day.key(Date()))
-      } label: {
-        Label(
-          value == nil ? "Gewicht eintragen" : "Eintrag ändern",
-          systemImage: value == nil ? "plus" : "pencil"
-        ).frame(maxWidth: .infinity).padding(.vertical, 6)
-      }.buttonStyle(.borderedProminent).foregroundStyle(.white).tint(
-        Color(red: 0.27, green: 0.15, blue: 0.62))
+      if let value {
+        Text(number(value) + " kg").font(.system(size: 48, weight: .bold, design: .rounded))
+          .minimumScaleFactor(0.6)
+        Button("Eintrag ändern", systemImage: "pencil") { panel = .weight(today) }
+          .buttonStyle(.borderedProminent).foregroundStyle(.white)
+      } else {
+        QuickWeight(day: today, previous: items.last).id(today)
+      }
     }.foregroundStyle(Color(red: 0.14, green: 0.12, blue: 0.25)).padding(22).background {
       ZStack {
         LinearGradient(
@@ -189,6 +187,38 @@ struct Home: View {
         }
       }.clipShape(RoundedRectangle(cornerRadius: 26))
     }
+  }
+  func changes(compact: Bool) -> some View {
+    let today = Day.key(now)
+    return VStack(alignment: .leading, spacing: 12) {
+      if compact {
+        HStack(spacing: 12) {
+          ForEach([WeightPeriod.today, .week], id: \.rawValue) { period in
+            VStack(spacing: 4) {
+              Text(period.rawValue).font(.subheadline).foregroundStyle(.secondary)
+              Text(period.difference(s.diary.weights, on: today)).font(.title3.bold())
+                .monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
+            }.frame(maxWidth: .infinity).accessibilityElement(children: .combine)
+            if period == .today { Divider() }
+          }
+        }
+      } else {
+        Text("Veränderung").font(.headline)
+        ForEach(WeightPeriod.allCases, id: \.rawValue) { period in
+          HStack {
+            VStack(alignment: .leading) {
+              Text(period.rawValue)
+              Text("Vergleich mit " + Day.label(period.reference(today)))
+                .font(.caption).foregroundStyle(.secondary)
+            }
+            Spacer()
+            Text(period.difference(s.diary.weights, on: today)).monospacedDigit().bold()
+          }.accessibilityElement(children: .combine)
+        }
+        Text("Ein Strich bedeutet, dass heute oder am Vergleichstag eine Messung fehlt.")
+          .font(.footnote).foregroundStyle(.secondary)
+      }
+    }.card()
   }
   var bmi: some View {
     VStack(alignment: .leading, spacing: 13) {
@@ -257,6 +287,56 @@ struct Home: View {
     }.card()
   }
 }
+struct QuickWeight: View {
+  @EnvironmentObject var store: Store
+  let day: String
+  let previous: Reading?
+  @State private var draft: String?
+  @FocusState private var focused: Bool
+
+  var input: String { draft ?? previous.map { number($0.kg) } ?? "" }
+  var body: some View {
+    VStack(spacing: 10) {
+      if draft == nil, let previous {
+        Text("Vorschlag vom " + Day.label(previous.id)).font(.caption)
+      }
+      HStack(spacing: 8) {
+        adjust(-1)
+        TextField("–.–", text: Binding(get: { input }, set: { draft = decimalInput($0) }))
+          .focused($focused).keyboardType(.decimalPad).multilineTextAlignment(.center)
+          .font(.system(size: 36, weight: .bold, design: .rounded)).minimumScaleFactor(0.6)
+          .accessibilityLabel("Gewicht in Kilogramm")
+          .onChange(of: focused) { _, active in
+            if active && draft == nil { draft = "" }
+            if !active && draft == "" { draft = nil }
+          }
+        Text("kg").font(.headline)
+        adjust(1)
+      }
+      Button {
+        guard day == Day.key(Date()), store.diary.weights[day] == nil else { return }
+        guard let kg = decimal(input), Diary.validWeights([day: kg]) else {
+          store.message = "Gib 0.1 bis 999.9 kg mit höchstens einer Nachkommastelle ein."
+          return
+        }
+        if store.change({ $0.record(day, kg) }) { Task { await store.sync() } }
+      } label: {
+        Label("Gewicht speichern", systemImage: "checkmark")
+          .frame(maxWidth: .infinity).padding(.vertical, 6)
+      }.buttonStyle(.borderedProminent).foregroundStyle(.white)
+        .tint(Color(red: 0.27, green: 0.15, blue: 0.62)).disabled(input.isEmpty)
+    }
+  }
+  func adjust(_ direction: Int) -> some View {
+    Button {
+      guard let start = decimal(input) ?? previous?.kg else { focused = true; return }
+      draft = number(min(999.9, max(0.1, start + Double(direction) / 10)))
+    } label: {
+      Image(systemName: direction > 0 ? "plus" : "minus").font(.headline)
+        .frame(width: 46, height: 46).background(.white.opacity(0.8), in: Circle())
+    }.accessibilityLabel(direction > 0 ? "100 Gramm mehr" : "100 Gramm weniger")
+  }
+}
 struct Trend: View {
   let items: [Reading]
   @State private var days = 30
@@ -297,11 +377,10 @@ struct Trend: View {
         Text(Day.label(r.id) + " · " + number(r.kg) + " kg").foregroundStyle(purple).font(
           .subheadline.bold())
         Divider()
-        let delta = values.last! - values.first!
         Grid(alignment: .leading, horizontalSpacing: 24, verticalSpacing: 12) {
           GridRow {
             metric("Durchschnitt", number(values.reduce(0, +) / Double(values.count)))
-            metric("Veränderung", values.count > 1 ? (delta > 0 ? "+" : "") + number(delta) : "–")
+            metric("Messungen", String(values.count), unit: "")
           }
           GridRow {
             metric("Tiefstwert", number(lo))
@@ -313,10 +392,10 @@ struct Trend: View {
       }
     }.card()
   }
-  func metric(_ label: String, _ value: String) -> some View {
+  func metric(_ label: String, _ value: String, unit: String = " kg") -> some View {
     VStack(alignment: .leading) {
       Text(label).font(.caption).foregroundStyle(.secondary)
-      Text(value == "–" ? value : value + " kg").bold()
+      Text(value + unit).bold()
     }
   }
 }
