@@ -88,3 +88,11 @@ historyDiary.profile = Profile(cm: 165, birth: "2010-01-01", sex: "1")
 precondition(plan().weights.isEmpty && plan().indices.isEmpty)
 precondition(plan([:], [:], [earlier: 150]).indices[earlier] == 26.67)
 print("Health history, consent, height selection and update tests passed")
+
+let comparisonDay = "2024-03-31"
+let comparisonWeights = [comparisonDay: 72.4, "2024-03-30": 72.5, "2024-03-24": 72.1,
+                         "2024-02-29": 72.4, "2023-09-30": 72.9]
+precondition(WeightPeriod.allCases.map { $0.difference(comparisonWeights, on: comparisonDay) }
+  == ["-0.1 kg", "+0.3 kg", "0.0 kg", "-0.5 kg", "–"])
+precondition(WeightPeriod.year.reference("2024-02-29") == "2023-02-28")
+precondition(WeightPeriod.today.difference(comparisonWeights, on: "2024-04-01") == "–")
